@@ -1,0 +1,8 @@
+.DS_Store
+src/.venv/
+src/__pycache__/
+src/file-server
+src/fs
+files/
+*.log
+.hidden.cfg

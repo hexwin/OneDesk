@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Relay</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --bg-secondary: #1a1a1a;
+    --bg-tertiary: #242424;
+    --text: #e5e5e5;
+    --text-secondary: #a0a0a0;
+    --accent: #7c6fe0;
+    --accent-hover: #6b5ed0;
+    --border: #2a2a2a;
+    --user-bubble: #2d2d5e;
+    --assistant-bubble: #1e1e1e;
+    --error: #e55555;
+    --success: #4caf50;
+    --radius: 8px;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #fafafa;
+      --bg-secondary: #ffffff;
+      --bg-tertiary: #f0f0f0;
+      --text: #1a1a1a;
+      --text-secondary: #666;
+      --accent: #6366f1;
+      --accent-hover: #5558e0;
+      --border: #e0e0e0;
+      --user-bubble: #e8e8ff;
+      --assistant-bubble: #f5f5f5;
+      --error: #dc3545;
+      --success: #2e7d32;
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* --- Header --- */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .header h1 { font-size: 16px; font-weight: 600; }
+  .header .status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--error);
+  }
+  .status-dot.connected { background: var(--success); }
+  .header-actions { display: flex; gap: 8px; }
+  .btn {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: var(--border); }
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn.primary:hover { background: var(--accent-hover); }
+
+  /* --- Chat area --- */
+  .chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .msg {
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--user-bubble);
+    border-bottom-right-radius: 2px;
+  }
+  .msg.assistant {
+    align-self: flex-start;
+    background: var(--assistant-bubble);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 2px;
+  }
+  .msg.system {
+    align-self: center;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    padding: 4px 0;
+  }
+  .msg.error {
+    color: var(--error);
+    border-color: var(--error);
+  }
+  .msg pre {
+    margin: 8px 0 0;
+    padding: 8px;
+    background: var(--bg);
+    border-radius: 4px;
+    overflow-x: auto;
+    font-size: 13px;
+  }
+
+  /* --- Input --- */
+  .input-area {
+    padding: 16px 20px;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  textarea {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    resize: none;
+    outline: none;
+    min-height: 44px;
+    max-height: 200px;
+    line-height: 1.5;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--text-secondary); }
+  .send-btn {
+    align-self: flex-end;
+    padding: 10px 20px;
+  }
+
+  /* --- Streaming indicator --- */
+  .streaming::after {
+    content: "";
+    display: inline-block;
+    width: 6px; height: 6px;
+    margin-left: 4px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Claude Relay</h1>
+  <div class="status">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">disconnected</span>
+  </div>
+  <div class="header-actions">
+    <button class="btn" id="clearBtn">Clear</button>
+    <button class="btn" id="reconnectBtn">Reconnect</button>
+  </div>
+</div>
+
+<div class="chat" id="chat"></div>
+
+<div class="input-area">
+  <div class="input-row">
+    <textarea id="input" placeholder="Send a message..." rows="1"></textarea>
+    <button class="btn primary send-btn" id="sendBtn">Send</button>
+  </div>
+</div>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("sendBtn");
+const clearBtn = document.getElementById("clearBtn");
+const reconnectBtn = document.getElementById("reconnectBtn");
+const statusDot = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+
+let ws = null;
+let currentAssistant = null;
+let sessionId = null;
+
+const WS_URL = (location.protocol === "https:" ? "wss:" : "ws:") + "//" + location.host + "/ws";
+
+function setStatus(connected) {
+  statusDot.classList.toggle("connected", connected);
+  statusText.textContent = connected ? "connected" : "disconnected";
+}
+
+function addMsg(role, text) {
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  el.textContent = text;
+  chat.appendChild(el);
+  chat.scrollTop = chat.scrollHeight;
+  return el;
+}
+
+function connect() {
+  if (ws) { ws.close(); ws = null; }
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    setStatus(true);
+    addMsg("system", "Connected to relay");
+  };
+
+  ws.onclose = () => {
+    setStatus(false);
+    addMsg("system", "Disconnected");
+  };
+
+  ws.onerror = () => {
+    setStatus(false);
+  };
+
+  ws.onmessage = (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+
+    switch (msg.type) {
+      case "session.created":
+        sessionId = msg.session_id;
+        addMsg("system", `Session: ${sessionId.slice(0, 8)}…`);
+        break;
+
+      case "stream.start":
+        currentAssistant = addMsg("assistant", "");
+        currentAssistant.classList.add("streaming");
+        break;
+
+      case "stream.chunk":
+        if (currentAssistant) {
+          try {
+            const parsed = JSON.parse(msg.content);
+            if (parsed.type === "assistant" && parsed.content) {
+              currentAssistant.textContent += parsed.content;
+            } else if (parsed.type === "result" && parsed.result) {
+              currentAssistant.textContent += parsed.result;
+            }
+          } catch {
+            currentAssistant.textContent += msg.content + "\n";
+          }
+          chat.scrollTop = chat.scrollHeight;
+        }
+        break;
+
+      case "stream.end":
+        if (currentAssistant) {
+          currentAssistant.classList.remove("streaming");
+          currentAssistant = null;
+        }
+        break;
+
+      case "error":
+        addMsg("error", msg.error);
+        break;
+    }
+  };
+}
+
+function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  addMsg("user", text);
+  input.value = "";
+  autoResize();
+
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    addMsg("error", "Not connected to relay");
+    return;
+  }
+
+  ws.send(JSON.stringify({
+    type: "prompt.send",
+    session_id: sessionId || "",
+    payload: { prompt: text },
+  }));
+}
+
+function autoResize() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 200) + "px";
+}
+
+sendBtn.addEventListener("click", send);
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+input.addEventListener("input", autoResize);
+
+clearBtn.addEventListener("click", () => {
+  chat.innerHTML = "";
+  sessionId = null;
+  currentAssistant = null;
+});
+
+reconnectBtn.addEventListener("click", connect);
+
+connect();
+</script>
+</body>
+</html>
