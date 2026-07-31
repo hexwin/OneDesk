@@ -64,7 +64,7 @@ type textPageData struct {
 const sharedCSS = `:root{--bg:#ffffff;--card:#ffffff;--muted:#f4f4f5;--muted-2:#e4e4e7;--fg:#18181b;--muted-fg:#71717a;--border:#e4e4e7;--input:#e4e4e7;--primary:#18181b;--primary-fg:#fafafa;--primary-hover:#27272a;--danger:#ef4444;--danger-fg:#fafafa;--success:#16a34a;--code-bg:#f4f4f5;--ring:#18181b;--radius:12px;--radius-sm:8px}
 [data-theme="dark"]{--bg:#09090b;--card:#0f0f11;--muted:#1f1f23;--muted-2:#27272a;--fg:#fafafa;--muted-fg:#a1a1aa;--border:#27272a;--input:#27272a;--primary:#fafafa;--primary-fg:#18181b;--primary-hover:#e4e4e7;--danger:#f87171;--danger-fg:#18181b;--success:#4ade80;--code-bg:#18181b;--ring:#d4d4d8}
 *{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);line-height:1.5;-webkit-font-smoothing:antialiased}a{color:inherit;text-decoration:none}code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
-.btn,.actions a,.actions button,.toolbar a,.toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);background:var(--card);color:var(--fg);text-decoration:none;padding:8px 12px;border-radius:var(--radius-sm);cursor:pointer;font-size:14px;line-height:1.2;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}.btn:hover,.actions a:hover,.toolbar a:hover{background:var(--muted)}.btn-primary,.actions button.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-fg)}.btn-primary:hover,.actions button.primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}.btn-danger{color:var(--danger)}.btn-danger:hover{background:var(--danger);border-color:var(--danger);color:var(--danger-fg)}
+.btn,.actions a,.actions button,.toolbar a,.toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);background:var(--card);color:var(--fg);text-decoration:none;padding:8px 12px;border-radius:var(--radius-sm);cursor:pointer;font-size:14px;line-height:1.2;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}.btn:hover,.actions a:hover,.toolbar a:hover{background:var(--muted)}.btn-primary,.actions button.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-fg)}.btn-primary:hover,.actions button.primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}.btn-danger{color:var(--danger)}.btn-danger:hover{background:var(--danger);border-color:var(--danger);color:var(--danger-fg)}.btn-sm{padding:2px 6px;font-size:12px;line-height:1}
 input[type=text],input[type=password],textarea{width:100%;padding:9px 11px;border:1px solid var(--input);border-radius:var(--radius-sm);background:var(--card);color:var(--fg);font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}input:focus,textarea:focus{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 18%,transparent)}input[type=file]{color:var(--muted-fg);font-size:13px}
 .theme-toggle{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;border:1px solid var(--border);background:var(--card);color:var(--fg);border-radius:var(--radius-sm);cursor:pointer;font-size:16px;line-height:1}.theme-toggle:hover{background:var(--muted)}.icon-sun,.icon-moon{display:none}[data-theme="dark"] .icon-sun{display:inline}[data-theme="light"] .icon-moon{display:inline}
 .app{display:grid;grid-template-columns:264px 1fr;min-height:100vh}.sidebar{background:var(--card);border-right:1px solid var(--border);padding:18px 16px;display:flex;flex-direction:column;min-height:0}.brand{font-weight:700;font-size:16px;color:var(--fg);margin-bottom:14px}.side-label{font-size:11px;color:var(--muted-fg);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}.main{padding:24px 32px;min-width:0}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;gap:16px;flex-wrap:wrap}.title{font-size:22px;font-weight:700;letter-spacing:-.01em}.subtitle{color:var(--muted-fg);margin-top:4px;font-size:13px}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
@@ -181,7 +181,7 @@ const mainHTML = `<!DOCTYPE html>
   <aside class="sidebar">
     <div class="brand">File Server</div>
     <div class="search-box"><span class="icon">🔍</span><input id="treeSearch" type="text" placeholder="搜索文件名…" autocomplete="off"></div>
-    <div class="side-label">Directory tree</div>
+    <div class="side-label">Directory tree <button class="btn btn-sm" id="locateBtn" onclick="locateCurrentDir()" title="定位当前目录">📍</button></div>
     <div class="tree-wrap">
       {{if .Tree}}<ul class="tree hide-files" id="tree">{{template "treeNode" .Tree}}</ul>{{else}}<div class="tree-empty">No files</div>{{end}}
     </div>
@@ -191,22 +191,115 @@ const mainHTML = `<!DOCTYPE html>
       <div><div class="title">Files</div><div class="subtitle">Browse, upload, view, edit, download.</div></div>
       <div class="actions">
         <button class="theme-toggle" onclick="toggleTheme()" title="切换主题"><span class="icon-sun">☀</span><span class="icon-moon">☾</span></button>
-        <form class="upload-inline" method="post" action="/upload?dir={{.CurrentDir}}" enctype="multipart/form-data"><input type="file" name="file" multiple required><button class="btn btn-primary" type="submit">Upload</button></form>
+        <form class="upload-inline" method="post" action="/upload?dir={{.CurrentDir}}" enctype="multipart/form-data" id="uploadForm"><input type="file" name="file" multiple required><button class="btn btn-primary" type="submit">Upload</button></form>
         <a class="btn" href="/chat">💬 Chat</a>
         <a class="btn" href="/help">Help</a>
         <a class="btn" href="/logout">Logout</a>
       </div>
     </div>
+    <div id="fileListArea">
     {{if .Msg}}<div class="msg {{if .Ok}}msg-ok{{else}}msg-err{{end}}">{{.Msg}}</div>{{end}}
-    <div class="pathbar"><div>Path: <code>/{{.CurrentDir}}</code></div>{{if .HasParent}}<a href="/?dir={{.ParentDir}}&sort={{.Sort}}&order={{.Order}}">Up one level</a>{{end}}</div>
-    <section class="panel"><table class="table"><thead><tr><th><a href="/?dir={{.CurrentDir}}&sort=name&order={{.NextNameOrder}}">Name</a></th><th class="time-cell"><a href="/?dir={{.CurrentDir}}&sort=time&order={{.NextTimeOrder}}">Modified</a></th><th class="size-cell"><a href="/?dir={{.CurrentDir}}&sort=size&order={{.NextSizeOrder}}">Size</a></th><th class="action-cell">Actions</th></tr></thead><tbody>{{if .Items}}{{range .Items}}<tr><td class="name-cell">{{if .IsDir}}📁 <a href="/?dir={{.Path}}&sort={{$.Sort}}&order={{$.Order}}">{{.Name}}/</a>{{else}}📄 {{.Name}}{{end}}</td><td class="time-cell">{{.TimeFmt}}</td><td class="size-cell">{{if .IsDir}}-{{else}}{{.SizeFmt}}{{end}}</td><td class="action-cell">{{if .IsDir}}{{else}}<a href="/view?path={{.Path}}">View</a><a href="/download?path={{.Path}}&token={{$.DownloadToken}}">Download</a><a class="danger" href="/delete?path={{.Path}}&dir={{$.CurrentDir}}" onclick="return confirm('Delete {{.Name}}?')">Delete</a>{{end}}</td></tr>{{end}}{{else}}<tr><td class="empty" colspan="4">No files or directories</td></tr>{{end}}</tbody></table></section>
+    <div class="pathbar"><div>Path: <code>/{{.CurrentDir}}</code></div>{{if .HasParent}}<a href="#" onclick="loadList('{{.ParentDir}}','{{.Sort}}','{{.Order}}');return false;">Up one level</a>{{end}}</div>
+    <section class="panel"><table class="table"><thead><tr><th><a href="#" onclick="loadList('{{.CurrentDir}}','name','{{.NextNameOrder}}');return false;">Name</a></th><th class="time-cell"><a href="#" onclick="loadList('{{.CurrentDir}}','time','{{.NextTimeOrder}}');return false;">Modified</a></th><th class="size-cell"><a href="#" onclick="loadList('{{.CurrentDir}}','size','{{.NextSizeOrder}}');return false;">Size</a></th><th class="action-cell">Actions</th></tr></thead><tbody>{{if .Items}}{{range .Items}}<tr><td class="name-cell">{{if .IsDir}}📁 <a href="#" onclick="loadList('{{.Path}}','{{$.Sort}}','{{$.Order}}');return false;">{{.Name}}/</a>{{else}}📄 {{.Name}}{{end}}</td><td class="time-cell">{{.TimeFmt}}</td><td class="size-cell">{{if .IsDir}}-{{else}}{{.SizeFmt}}{{end}}</td><td class="action-cell">{{if .IsDir}}{{else}}<a href="/view?path={{.Path}}">View</a><a href="/download?path={{.Path}}&token={{$.DownloadToken}}">Download</a><a class="danger" href="/delete?path={{.Path}}&dir={{$.CurrentDir}}" onclick="return confirm('Delete {{.Name}}?')">Delete</a>{{end}}</td></tr>{{end}}{{else}}<tr><td class="empty" colspan="4">No files or directories</td></tr>{{end}}</tbody></table></section>
+    </div>
   </main>
 </div>
-{{define "treeNode"}}{{range .}}<li class="tnode{{if .IsDir}} is-dir{{else}} is-file{{end}}" data-name="{{.Name}}">{{if .IsDir}}{{if .Children}}<span class="caret">▾</span>{{else}}<span class="caret"> </span>{{end}}<a class="tree-link" href="/?dir={{.Path}}">{{.Name}}</a>{{if .Children}}<ul>{{template "treeNode" .Children}}</ul>{{end}}{{else}}<span class="caret"> </span>{{if editable .Name}}<a class="tree-link file" href="/view?path={{.Path}}">{{.Name}}</a>{{else}}<a class="tree-link file" href="/download?path={{.Path}}">{{.Name}}</a>{{end}}{{end}}</li>{{end}}{{end}}
+{{define "treeNode"}}{{range .}}<li class="tnode{{if .IsDir}} is-dir{{else}} is-file{{end}}" data-name="{{.Name}}" data-path="{{.Path}}">{{if .IsDir}}{{if .Children}}<span class="caret">▾</span>{{else}}<span class="caret"> </span>{{end}}<a class="tree-link" href="#">{{.Name}}</a>{{if .Children}}<ul>{{template "treeNode" .Children}}</ul>{{end}}{{else}}<span class="caret"> </span>{{if editable .Name}}<a class="tree-link file" href="/view?path={{.Path}}">{{.Name}}</a>{{else}}<a class="tree-link file" href="/download?path={{.Path}}">{{.Name}}</a>{{end}}{{end}}</li>{{end}}{{end}}
 <script>
+var currentDir='{{.CurrentDir}}';
+var currentSort='{{.Sort}}';
+var currentOrder='{{.Order}}';
+function loadList(dir,sort,order){
+  var area=document.getElementById('fileListArea');
+  if(!area)return;
+  area.innerHTML='<div style="text-align:center;padding:40px;color:var(--muted-fg)">Loading...</div>';
+  currentDir=dir||'';
+  currentSort=sort||'name';
+  currentOrder=order||'asc';
+  var url='/api/list-html?dir='+encodeURIComponent(dir||'')+'&sort='+encodeURIComponent(sort||'name')+'&order='+encodeURIComponent(order||'asc');
+  fetch(url).then(function(r){if(!r.ok)throw new Error(r.statusText);return r.text();}).then(function(html){
+    area.innerHTML=html;
+    // Update upload form action
+    var form=document.getElementById('uploadForm');
+    if(form)form.action='/upload?dir='+encodeURIComponent(currentDir);
+  }).catch(function(e){
+    area.innerHTML='<div class="msg msg-err">Load failed: '+e.message+'</div>';
+  });
+}
+function locateCurrentDir(){
+  if(!currentDir)return;
+  var tree=document.getElementById('tree');
+  if(!tree)return;
+  // Find the node matching currentDir
+  var target=tree.querySelector('.tnode[data-path="'+currentDir+'"]');
+  if(!target){
+    // Try to find by matching path segments
+    var parts=currentDir.split('/');
+    var current=tree;
+    parts.forEach(function(part){
+      if(!part)return;
+      var nodes=current.querySelectorAll(':scope>.tnode.is-dir');
+      for(var i=0;i<nodes.length;i++){
+        if(nodes[i].getAttribute('data-name')===part){
+          current=nodes[i];
+          // Expand if collapsed
+          if(current.classList.contains('collapsed')){
+            current.classList.remove('collapsed');
+            var c=current.querySelector(':scope>.caret');
+            if(c)c.textContent='▾';
+          }
+          break;
+        }
+      }
+    });
+    target=current;
+  }
+  if(target){
+    // Expand all parents
+    var p=target.parentElement;
+    while(p&&p!==tree){
+      if(p.classList&&p.classList.contains('tnode')){
+        p.classList.remove('collapsed');
+        var c=p.querySelector(':scope>.caret');
+        if(c)c.textContent='▾';
+      }
+      p=p.parentElement;
+    }
+    // Scroll into view
+    target.scrollIntoView({behavior:'smooth',block:'center'});
+    // Highlight briefly
+    target.style.background='var(--muted-2)';
+    setTimeout(function(){target.style.background='';},2000);
+  }
+}
 (function(){
   var tree=document.getElementById('tree');
   if(!tree)return;
+  // Single click on dir link = expand/collapse only
+  // Double click on dir link = navigate
+  tree.querySelectorAll('.tnode.is-dir>.tree-link').forEach(function(link){
+    var clickTimer=null;
+    link.addEventListener('click',function(e){
+      e.preventDefault();
+      var li=link.parentElement;
+      if(clickTimer){
+        // Double click - navigate
+        clearTimeout(clickTimer);
+        clickTimer=null;
+        var path=li.getAttribute('data-path');
+        if(path)loadList(path,currentSort,currentOrder);
+      }else{
+        // Single click - expand/collapse
+        clickTimer=setTimeout(function(){
+          clickTimer=null;
+          li.classList.toggle('collapsed');
+          var c=li.querySelector(':scope>.caret');
+          if(c)c.textContent=li.classList.contains('collapsed')?'▸':'▾';
+        },250);
+      }
+    });
+  });
+  // Caret click = expand/collapse
   tree.querySelectorAll('.tnode.is-dir>.caret').forEach(function(c){
     c.addEventListener('click',function(e){
       e.preventDefault();
@@ -859,6 +952,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/login", s.apiLogin)
 	mux.HandleFunc("/api/token", s.apiToken)
 	mux.HandleFunc("/api/list", s.apiList)
+	mux.HandleFunc("/api/list-html", s.requireAuth(s.apiListHTML))
 	mux.HandleFunc("/api/detail", s.apiDetail)
 	mux.HandleFunc("/api/search", s.apiSearch)
 	mux.HandleFunc("/view", s.requireAuth(s.viewText))
@@ -1051,6 +1145,59 @@ func (s *Server) apiList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSONValue(w, http.StatusOK, map[string]any{"ok": true, "items": listing.Items, "current_dir": listing.CurrentDir})
+}
+
+// apiListHTML returns file list as HTML fragment for AJAX loading
+func (s *Server) apiListHTML(w http.ResponseWriter, r *http.Request) {
+	dir := r.URL.Query().Get("dir")
+	sortBy := r.URL.Query().Get("sort")
+	order := r.URL.Query().Get("order")
+	listing, err := s.core.List(dir, sortBy, order)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	token, _ := readSession(r)
+	downloadToken, _ := s.core.DownloadToken(token)
+
+	// Build HTML fragment
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprintf(w, `<div class="pathbar"><div>Path: <code>/%s</code></div>`, listing.CurrentDir)
+	if listing.HasParent {
+		fmt.Fprintf(w, `<a href="#" onclick="loadList('%s','%s','%s');return false;">Up one level</a>`,
+			listing.ParentDir, normalizeSort(sortBy), normalizeOrder(order))
+	}
+	fmt.Fprint(w, `</div>`)
+	fmt.Fprint(w, `<section class="panel"><table class="table"><thead><tr>`)
+	fmt.Fprintf(w, `<th><a href="#" onclick="loadList('%s','name','%s');return false;">Name</a></th>`,
+		listing.CurrentDir, nextOrder(sortBy, order, "name"))
+	fmt.Fprintf(w, `<th class="time-cell"><a href="#" onclick="loadList('%s','time','%s');return false;">Modified</a></th>`,
+		listing.CurrentDir, nextOrder(sortBy, order, "time"))
+	fmt.Fprintf(w, `<th class="size-cell"><a href="#" onclick="loadList('%s','size','%s');return false;">Size</a></th>`,
+		listing.CurrentDir, nextOrder(sortBy, order, "size"))
+	fmt.Fprint(w, `<th class="action-cell">Actions</th></tr></thead><tbody>`)
+	if len(listing.Items) == 0 {
+		fmt.Fprint(w, `<tr><td class="empty" colspan="4">No files or directories</td></tr>`)
+	}
+	for _, item := range listing.Items {
+		fmt.Fprint(w, `<tr>`)
+		if item.IsDir {
+			fmt.Fprintf(w, `<td class="name-cell">📁 <a href="#" onclick="loadList('%s','%s','%s');return false;">%s/</a></td>`,
+				item.Path, normalizeSort(sortBy), normalizeOrder(order), item.Name)
+			fmt.Fprint(w, `<td class="time-cell">`, item.TimeFmt, `</td><td class="size-cell">-</td>`)
+		} else {
+			fmt.Fprintf(w, `<td class="name-cell">📄 %s</td>`, item.Name)
+			fmt.Fprint(w, `<td class="time-cell">`, item.TimeFmt, `</td><td class="size-cell">`, item.SizeFmt, `</td>`)
+			fmt.Fprint(w, `<td class="action-cell">`)
+			fmt.Fprintf(w, `<a href="/view?path=%s">View</a>`, item.Path)
+			fmt.Fprintf(w, `<a href="/download?path=%s&token=%s">Download</a>`, item.Path, downloadToken)
+			fmt.Fprintf(w, `<a class="danger" href="/delete?path=%s&dir=%s" onclick="return confirm('Delete %s?')">Delete</a>`,
+				item.Path, listing.CurrentDir, item.Name)
+			fmt.Fprint(w, `</td>`)
+		}
+		fmt.Fprint(w, `</tr>`)
+	}
+	fmt.Fprint(w, `</tbody></table></section>`)
 }
 
 func (s *Server) apiDetail(w http.ResponseWriter, r *http.Request) {
