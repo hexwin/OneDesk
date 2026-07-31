@@ -31,6 +31,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	// Load access control config
+	accessCfg := findAccessCfg()
+	if accessCfg != "" {
+		ac, err := core.LoadAccessConfig(accessCfg)
+		if err != nil {
+			log.Printf("Warning: failed to load access.cfg: %v", err)
+		} else {
+			mgr.Access = ac
+			log.Printf("Access control loaded: %d rules", len(ac.Rules))
+		}
+	}
+
 	srv, err := web.NewServer(mgr, port)
 	if err != nil {
 		log.Fatal(err)
@@ -129,4 +142,17 @@ func readCfgFile(path string) {
 			os.Setenv(key, val)
 		}
 	}
+}
+
+func findAccessCfg() string {
+	candidates := []string{
+		filepath.Join(defaultFilesDir(), "access.cfg"),
+		filepath.Join(defaultFilesDir(), "..", "access.cfg"),
+	}
+	for _, path := range candidates {
+		if _, err := os.Stat(path); err == nil {
+			return path
+		}
+	}
+	return ""
 }

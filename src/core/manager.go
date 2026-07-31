@@ -23,6 +23,7 @@ type Manager struct {
 	SessionTTL   time.Duration
 	TokenTTL     time.Duration
 	secretKey    string
+	Access       *AccessControl
 	mu           sync.Mutex
 	sessions     map[string]sessionInfo
 	downloads    map[string]downloadInfo
@@ -109,6 +110,7 @@ func NewManager(rootDir, username, password, secretKey string, sessionTTL, token
 		SessionTTL:   sessionTTL,
 		TokenTTL:     tokenTTL,
 		secretKey:    secretKey,
+		Access:       NewAccessControl(),
 		sessions:     make(map[string]sessionInfo),
 		downloads:    make(map[string]downloadInfo),
 		sessionToken: make(map[string]string),
@@ -218,9 +220,14 @@ func (m *Manager) List(relDir, sortBy, order string) (Listing, error) {
 		if err != nil {
 			continue
 		}
+		itemPath := JoinRelPath(relDir, entry.Name())
+		// Filter private items
+		if m.Access.IsPrivate(itemPath) {
+			continue
+		}
 		items = append(items, Item{
 			Name:    entry.Name(),
-			Path:    JoinRelPath(relDir, entry.Name()),
+			Path:    itemPath,
 			IsDir:   entry.IsDir(),
 			Size:    info.Size(),
 			SizeFmt: formatSize(info.Size()),
@@ -263,7 +270,12 @@ func (m *Manager) Tree() ([]TreeNode, error) {
 	if err != nil {
 		return nil, err
 	}
-	return buildTree(rootAbs, "")
+	nodes, err := buildTree(rootAbs, "")
+	if err != nil {
+		return nil, err
+	}
+	// Filter private nodes
+	return m.Access.FilterPrivateTree(nodes), nil
 }
 
 func buildTree(dirAbs, rel string) ([]TreeNode, error) {
@@ -325,6 +337,10 @@ func (m *Manager) Search(query string) ([]SearchResult, error) {
 		if rel == "" {
 			return nil
 		}
+		// Filter private items
+		if m.Access.IsPrivate(rel) {
+			return nil
+		}
 		if fuzzyMatch(strings.ToLower(d.Name()), query) {
 			results = append(results, SearchResult{Name: d.Name(), Path: rel, IsDir: d.IsDir()})
 		}
@@ -355,6 +371,10 @@ func (m *Manager) Upload(relDir string, sources []UploadSource) ([]string, error
 	relDir, ok := CleanRelPath(relDir)
 	if !ok {
 		return nil, fmt.Errorf("invalid path")
+	}
+	// Check write permission
+	if !m.Access.IsWriteable(relDir) {
+		return nil, fmt.Errorf("upload denied: directory is read-only")
 	}
 	dirPath, err := m.resolveDir(relDir)
 	if err != nil {
@@ -394,6 +414,11 @@ func (m *Manager) Upload(relDir string, sources []UploadSource) ([]string, error
 }
 
 func (m *Manager) Delete(relPath string) error {
+	// Check write permission (check parent directory)
+	parent := ParentRelPath(relPath)
+	if !m.Access.IsWriteable(parent) {
+		return fmt.Errorf("delete denied: directory is read-only")
+	}
 	path, err := m.resolveFile(relPath)
 	if err != nil {
 		return err
@@ -465,6 +490,11 @@ func (m *Manager) ReadText(relPath string) (TextFile, error) {
 }
 
 func (m *Manager) SaveText(relPath, content string, expectedModTime time.Time) (TextFile, error) {
+	// Check write permission
+	parent := ParentRelPath(relPath)
+	if !m.Access.IsWriteable(parent) {
+		return TextFile{}, fmt.Errorf("save denied: directory is read-only")
+	}
 	pathAbs, err := m.resolveFile(relPath)
 	if err != nil {
 		return TextFile{}, err

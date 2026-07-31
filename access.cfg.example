@@ -1,0 +1,30 @@
+# access.cfg - 文件访问控制配置
+# 格式: <模式> <路径模式>
+# 模式: public, private, writeable
+# 默认: 未配置的路径为 readonly，需要登录
+
+# 公开访问（无需登录）
+# 配置的文件/文件夹可以直接访问，不需要输入用户名密码
+# 如果是文件夹，可以浏览内容；如果是文件，可以下载
+# public /shared
+# public /docs
+
+# 完全隐藏（即使登录也看不到）
+# 对用户完全过滤，不显示在列表、树、搜索中
+# private /internal
+# private /admin
+# private *.secret
+# private *.bak
+
+# 可写（允许上传/删除）
+# 默认所有目录都是 readonly
+# 只有配置为 writeable 的目录才允许上传文件、覆盖同名文件、删除文件
+# writeable /uploads
+# writeable /temp
+
+# 示例配置：
+# public /public           # /public 目录无需登录即可浏览
+# public /README.md        # README.md 无需登录即可下载
+# private /backup          # /backup 目录完全隐藏
+# private *.log            # 所有 .log 文件隐藏
+# writeable /uploads       # /uploads 目录允许上传和删除

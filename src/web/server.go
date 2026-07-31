@@ -873,6 +873,21 @@ func (s *Server) Routes(mux *http.ServeMux) {
 
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Check if the requested path is public
+		relPath := r.URL.Query().Get("path")
+		if relPath == "" {
+			relPath = r.URL.Query().Get("dir")
+		}
+		if s.core.Access.IsPublic(relPath) {
+			next(w, r)
+			return
+		}
+		// Also check if the current directory is public
+		if s.core.Access.IsPublic(relPath) || s.isPublicDir(r) {
+			next(w, r)
+			return
+		}
+
 		token, _ := readSession(r)
 		if token != "" && s.core.ValidateSession(token) {
 			next(w, r)
@@ -888,6 +903,28 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusUnauthorized, `{"error":"Unauthorized"}`)
 	}
+}
+
+// isPublicDir checks if the current directory or any parent is public
+func (s *Server) isPublicDir(r *http.Request) bool {
+	// Check the referrer or current path
+	ref := r.Referer()
+	if ref != "" {
+		// Extract path from referrer
+		if u, err := url.Parse(ref); err == nil {
+			dir := u.Query().Get("dir")
+			if dir != "" && s.core.Access.IsPublic(dir) {
+				return true
+			}
+		}
+	}
+	// Check if the request path itself indicates a public directory
+	path := r.URL.Path
+	if path == "/" || path == "" {
+		// Check if root is public
+		return s.core.Access.IsPublic("")
+	}
+	return false
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
