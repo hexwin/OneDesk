@@ -6,3 +6,5 @@ src/fs
 files/
 *.log
 .hidden.cfg
+access.cfg
+verify_access.sh
