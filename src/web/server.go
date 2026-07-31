@@ -898,8 +898,23 @@ func (s *Server) chatPage(w http.ResponseWriter, r *http.Request) {
 	_ = tmpl.Execute(w, nil)
 }
 
+func exeDir() string {
+	exe, err := os.Executable()
+	if err != nil {
+		cwd, _ := os.Getwd()
+		return cwd
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return filepath.Dir(exe)
+}
+
 func findAdapterDir() string {
+	base := exeDir()
 	candidates := []string{
+		filepath.Join(base, "node-adapter"),
+		filepath.Join(base, "..", "node-adapter"),
 		"../node-adapter",
 		"node-adapter",
 		"../../node-adapter",

@@ -96,7 +96,25 @@ func daysTTL(key string, days int) time.Duration {
 	return time.Duration(days) * 24 * time.Hour
 }
 
+func exeDir() string {
+	exe, err := os.Executable()
+	if err != nil {
+		cwd, _ := os.Getwd()
+		return cwd
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return filepath.Dir(exe)
+}
+
 func defaultFilesDir() string {
+	// Prefer files/ next to the executable (publish layout), then repo-relative.
+	base := exeDir()
+	besideExe := filepath.Join(base, "files")
+	if st, err := os.Stat(besideExe); err == nil && st.IsDir() {
+		return besideExe
+	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return "files"
@@ -104,10 +122,13 @@ func defaultFilesDir() string {
 	return filepath.Clean(filepath.Join(cwd, "..", "files"))
 }
 
-// loadHiddenCfg reads .hidden.cfg from the project root and sets env vars.
+// loadHiddenCfg reads .hidden.cfg and sets env vars.
 // Format: KEY="VALUE" per line, # comments supported.
 func loadHiddenCfg() {
+	base := exeDir()
 	candidates := []string{
+		filepath.Join(base, ".hidden.cfg"),
+		filepath.Join(base, "..", ".hidden.cfg"),
 		filepath.Join(defaultFilesDir(), ".hidden.cfg"),
 		filepath.Join(defaultFilesDir(), "..", ".hidden.cfg"),
 	}
@@ -145,7 +166,13 @@ func readCfgFile(path string) {
 }
 
 func findAccessCfg() string {
+	base := exeDir()
+	filesRoot := env("FS_FILES_DIR", defaultFilesDir())
 	candidates := []string{
+		filepath.Join(base, "access.cfg"),
+		filepath.Join(base, "..", "access.cfg"),
+		filepath.Join(filesRoot, "access.cfg"),
+		filepath.Join(filesRoot, "..", "access.cfg"),
 		filepath.Join(defaultFilesDir(), "access.cfg"),
 		filepath.Join(defaultFilesDir(), "..", "access.cfg"),
 	}

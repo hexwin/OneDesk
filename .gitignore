@@ -2,9 +2,14 @@
 src/.venv/
 src/__pycache__/
 src/file-server
+src/file-server.exe
 src/fs
+src/fs.exe
+build/
+publish/
 files/
 *.log
 .hidden.cfg
 access.cfg
+access.cfg.example
 verify_access.sh

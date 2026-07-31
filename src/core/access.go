@@ -164,11 +164,12 @@ func (ac *AccessControl) FilterPrivateTree(nodes []TreeNode) []TreeNode {
 }
 
 // matchPattern checks if a path matches a glob pattern.
-// Supported: *, **, *.ext
+// Supported: *, **, *.ext, directory prefix.
+// Patterns may be written with or without a leading slash.
 func matchPattern(pattern, path string) bool {
-	// Normalize
-	pattern = filepath.ToSlash(pattern)
-	path = filepath.ToSlash(path)
+	// Normalize; relative paths in this app never use a leading slash.
+	pattern = strings.TrimPrefix(filepath.ToSlash(pattern), "/")
+	path = strings.TrimPrefix(filepath.ToSlash(path), "/")
 
 	// Exact match
 	if pattern == path {
@@ -176,12 +177,12 @@ func matchPattern(pattern, path string) bool {
 	}
 
 	// Root match
-	if pattern == "/" && path == "" {
+	if pattern == "" && path == "" {
 		return true
 	}
 
-	// Directory prefix match: /shared matches /shared/foo
-	if strings.HasPrefix(path, strings.TrimSuffix(pattern, "/")+"/") {
+	// Directory prefix match: shared matches shared/foo
+	if pattern != "" && strings.HasPrefix(path, strings.TrimSuffix(pattern, "/")+"/") {
 		return true
 	}
 
