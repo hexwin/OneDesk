@@ -1,0 +1,31 @@
+# .hidden.cfg.example - 配置参考模板（可入库）
+#
+# 用法：
+#   1. 复制本文件为 .hidden.cfg
+#   2. 填入真实凭据与本机路径
+#
+# 注意：
+#   - .hidden.cfg 为实际运行配置，已加入 .gitignore，禁止提交
+#   - 本文件仅作参考，不要写入真实密码 / Secret Key / 内网路径
+
+# 用户凭据（请修改）
+FS_USERNAME="admin"
+FS_PASSWORD="change-me"
+FS_SECRET_KEY="replace-with-a-random-secret"
+
+# 服务端口
+FS_PORT=9000
+ADAPTER_PORT=9200
+RELAY_HTTP_ADDR=:9100
+
+# 文件目录（工作目录，相对或绝对路径均可）
+FS_FILES_DIR=./files
+
+# 会话有效期（天）
+FS_SESSION_DAYS=30
+FS_TOKEN_DAYS=30
+
+# CLI / 对外访问地址（通常与 FS_PORT 一致）
+FS_BASE_URL=http://localhost:9000
+RELAY_WS_URL=ws://localhost:9100/ws
+RELAY_HTTP_URL=http://localhost:9100

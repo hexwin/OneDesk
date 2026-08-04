@@ -15,7 +15,9 @@ import (
 	"file-server/web"
 )
 
+
 func main() {
+
 	// Load .hidden.cfg if exists (actual credentials)
 	loadHiddenCfg()
 
@@ -26,6 +28,7 @@ func main() {
 	port := env("FS_PORT", "9000")
 	sessionTTL := daysTTL("FS_SESSION_DAYS", 30)
 	tokenTTL := daysTTL("FS_TOKEN_DAYS", 30)
+
 
 	mgr, err := core.NewManager(root, username, password, secret, sessionTTL, tokenTTL)
 	if err != nil {
@@ -76,7 +79,7 @@ func main() {
 	log.Printf("Listening on http://0.0.0.0:%s", port)
 	log.Printf("Auth enabled, username: %s", username)
 	if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatal(err)
+			log.Fatal(err)
 	}
 }
 
@@ -129,6 +132,7 @@ func loadHiddenCfg() {
 	candidates := []string{
 		filepath.Join(base, ".hidden.cfg"),
 		filepath.Join(base, "..", ".hidden.cfg"),
+		filepath.Join(base, "..", "scripts", ".hidden.cfg"),
 		filepath.Join(defaultFilesDir(), ".hidden.cfg"),
 		filepath.Join(defaultFilesDir(), "..", ".hidden.cfg"),
 	}
@@ -159,7 +163,11 @@ func readCfgFile(path string) {
 		}
 		key := strings.TrimSpace(parts[0])
 		val := strings.Trim(strings.TrimSpace(parts[1]), `"`)
-		if key != "" && os.Getenv(key) == "" {
+		if key == "" {
+			continue
+		}
+		existing := os.Getenv(key)
+		if existing == "" {
 			os.Setenv(key, val)
 		}
 	}
@@ -171,6 +179,7 @@ func findAccessCfg() string {
 	candidates := []string{
 		filepath.Join(base, "access.cfg"),
 		filepath.Join(base, "..", "access.cfg"),
+		filepath.Join(base, "..", "scripts", "access.cfg"),
 		filepath.Join(filesRoot, "access.cfg"),
 		filepath.Join(filesRoot, "..", "access.cfg"),
 		filepath.Join(defaultFilesDir(), "access.cfg"),

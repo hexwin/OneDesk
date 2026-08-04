@@ -454,7 +454,7 @@ function Ensure-NodeAdapterDeps {
 
 function Ensure-HiddenCfg {
     Write-Step "Checking .hidden.cfg"
-    $example = Join-Path $ScriptRoot ".hidden.cfg.example"
+    $example = Join-Path $ScriptRoot "scripts" ".hidden.cfg.example"
     $cfg = Join-Path $ScriptRoot ".hidden.cfg"
     if (Test-Path $cfg) {
         Write-Skip ".hidden.cfg already exists"

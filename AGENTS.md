@@ -71,11 +71,12 @@ writeable /uploads    # Allows upload/delete
 # Build
 cd src && go build ./...
 
-# Run (single command)
-./start_fs.sh        # Unix/macOS
-start_fs.bat         # Windows
+# Run (from scripts/)
+scripts/start.bat         # Windows
+scripts/start.ps1         # Windows (PowerShell)
+scripts/stop.bat          # Stop (Windows)
 
-# Manual
+# Manual (dev)
 cd src
 go build -o file-server ./cmd/fs-web
 ./file-server

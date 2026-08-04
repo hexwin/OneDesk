@@ -12,8 +12,8 @@ See [AGENTS.md](AGENTS.md) for architecture details.
 
 ```bash
 cd src && go build ./...    # Build
-./start_fs.sh               # Run (Unix)
-start_fs.bat                # Run (Windows)
+cd scripts && ./start.bat   # Run (Windows)
+cd scripts && ./start.sh    # Run (Unix, published build)
 ```
 
 ## Build Commands
@@ -39,13 +39,13 @@ cd node-adapter && npx tsc --noEmit
 
 ## Configuration
 
-Credentials in `.hidden.cfg` (git-ignored):
+Credentials in `scripts/.hidden.cfg` (git-ignored, copy from `scripts/.hidden.cfg.example`):
 ```
 FS_USERNAME="lyra"
 FS_PASSWORD="2026"
 ```
 
-Access rules in `access.cfg`:
+Access rules in `scripts/access.cfg`:
 ```
 public /shared
 private /internal

@@ -43,10 +43,15 @@ export class ClaudeProcess extends EventEmitter<ClaudeProcessEvents> {
       args.push("--resume", this.resumeSessionId);
     }
 
+    // On Windows, npm global CLIs are *.cmd shims. spawn() without shell
+    // looks for claude.exe only and fails with ENOENT.
+    const isWin = process.platform === "win32";
     const proc = spawn("claude", args, {
       stdio: ["pipe", "pipe", "pipe"],
       cwd: this.cwd,
       env: { ...process.env },
+      shell: isWin,
+      windowsHide: true,
     });
 
     this.proc = proc;

@@ -670,8 +670,14 @@ function hideTyping(){
 function connect(){
   if(ws){ws.close();ws=null;}
   ws=new WebSocket(WS_URL);
-  ws.onopen=function(){addSystemMsg('Connected');};
-  ws.onclose=function(){addSystemMsg('Disconnected');};
+  ws.onopen=function(){
+    addSystemMsg('Connected');
+  };
+  ws.onerror=function(){
+  };
+  ws.onclose=function(ev){
+    addSystemMsg('Disconnected');
+  };
   ws.onmessage=function(e){
     var msg;try{msg=JSON.parse(e.data);}catch{return;}
     switch(msg.type){
@@ -797,7 +803,7 @@ func (s *Server) StartAdapter() {
 	adapterDir := findAdapterDir()
 	if adapterDir == "" {
 		log.Println("[adapter] node-adapter directory not found, chat disabled")
-		return
+			return
 	}
 
 	// Check if npm dependencies are installed
@@ -809,7 +815,7 @@ func (s *Server) StartAdapter() {
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
 			log.Printf("[adapter] npm install failed: %v", err)
-			return
+					return
 		}
 	}
 
@@ -824,7 +830,7 @@ func (s *Server) StartAdapter() {
 
 	if err := cmd.Start(); err != nil {
 		log.Printf("[adapter] failed to start: %v", err)
-		return
+			return
 	}
 
 	s.adapter.cmd = cmd
@@ -834,7 +840,7 @@ func (s *Server) StartAdapter() {
 	go func() {
 		if err := cmd.Wait(); err != nil {
 			log.Printf("[adapter] exited: %v", err)
-		}
+				}
 		s.adapter.mu.Lock()
 		s.adapter.running = false
 		s.adapter.mu.Unlock()
@@ -877,7 +883,7 @@ func (s *Server) wsProxy() http.HandlerFunc {
 		s.adapter.mu.Lock()
 		running := s.adapter.running
 		s.adapter.mu.Unlock()
-		if !running {
+			if !running {
 			http.Error(w, "Chat service not available", http.StatusServiceUnavailable)
 			return
 		}
@@ -1433,6 +1439,8 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filepath.Base(fullPath)+`"`)
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
 	http.ServeFile(w, r, fullPath)
 }
 
@@ -1472,6 +1480,10 @@ func (s *Server) deleteAPI(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) canDownload(r *http.Request) bool {
+	relPath := r.URL.Query().Get("path")
+	if s.core.Access.IsPublic(relPath) {
+		return true
+	}
 	if token, _ := readSession(r); token != "" && s.core.ValidateSession(token) {
 		return true
 	}

@@ -206,6 +206,9 @@ func (m *Manager) List(relDir, sortBy, order string) (Listing, error) {
 	if !ok {
 		return Listing{}, fmt.Errorf("invalid path")
 	}
+	if m.Access.IsPrivate(relDir) {
+		return Listing{}, fmt.Errorf("access denied")
+	}
 	dirPath, err := m.resolveDir(relDir)
 	if err != nil {
 		return Listing{}, err

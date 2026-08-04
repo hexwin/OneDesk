@@ -9,7 +9,7 @@
              - file-server.exe / fs.exe
              - node-adapter/ (sources + deps when available)
              - .hidden.cfg (copied from repo root if present)
-             - start.bat
+             - start.bat / stop.bat / stop.sh
 
 .PARAMETER SkipAdapter
     Do not copy/install node-adapter into publish/.
@@ -36,10 +36,10 @@ $SrcDir = Join-Path $Root "src"
 $BuildDir = Join-Path $Root "build"
 $PublishDir = Join-Path $Root "publish"
 $AdapterSrc = Join-Path $Root "node-adapter"
-$CfgSrc = Join-Path $Root ".hidden.cfg"
-$CfgExample = Join-Path $Root ".hidden.cfg.example"
-$AccessCfgSrc = Join-Path $Root "access.cfg"
-$AccessCfgExample = Join-Path $Root "access.cfg.example"
+$CfgSrc = Join-Path $Root "scripts" ".hidden.cfg"
+$CfgExample = Join-Path $Root "scripts" ".hidden.cfg.example"
+$AccessCfgSrc = Join-Path $Root "scripts" "access.cfg"
+$AccessCfgExample = Join-Path $Root "scripts" "access.cfg"
 
 function Write-Step([string]$Message) {
     Write-Host ""
@@ -99,6 +99,19 @@ function Copy-Adapter {
     }
     Write-Ok "Copied node-adapter sources -> publish/node-adapter"
 
+    # Prefer copying an existing, working node_modules (avoids EALLOWREMOTE on locked npm configs).
+    $srcModules = Join-Path $AdapterSrc "node_modules"
+    $dstModules = Join-Path $Dest "node_modules"
+    if (Test-Path $srcModules) {
+        Write-Info "Copying existing node_modules into publish/node-adapter ..."
+        robocopy $srcModules $dstModules /E /NFL /NDL /NJH /NJS /nc /ns /np | Out-Null
+        if (Test-Path (Join-Path $dstModules "ws")) {
+            Write-Ok "node-adapter node_modules copied"
+            return
+        }
+        Write-Info "Copied node_modules looks incomplete; falling back to npm install"
+    }
+
     if ($SkipNpm) {
         Write-Info "SkipNpm: leaving node_modules out"
         return
@@ -125,29 +138,17 @@ function Copy-Adapter {
 }
 
 function Write-StartScripts {
-    $startBat = @"
-@echo off
-setlocal
-cd /d "%~dp0"
-echo Starting OneDesk from publish\
-echo Config: %~dp0.hidden.cfg
-echo.
-file-server.exe
-"@
-    Set-Content -Path (Join-Path $PublishDir "start.bat") -Value $startBat -Encoding ASCII
-
-    $startPs1 = @"
-#Requires -Version 5.1
-`$ErrorActionPreference = "Stop"
-Set-Location `$PSScriptRoot
-Write-Host "Starting OneDesk from publish\" -ForegroundColor Cyan
-Write-Host "Config: `$(Join-Path `$PSScriptRoot '.hidden.cfg')"
-& .\file-server.exe
-"@
-    $utf8 = New-Object System.Text.UTF8Encoding $true
-    [System.IO.File]::WriteAllText((Join-Path $PublishDir "start.ps1"), $startPs1, $utf8)
-    Write-Ok "Wrote publish/start.bat and publish/start.ps1"
+    $templateDir = Join-Path $Root "scripts"
+    $names = @("start.bat", "start.ps1", "stop.bat", "stop.sh")
+    foreach ($name in $names) {
+        $src = Join-Path $templateDir $name
+        if (-not (Test-Path $src)) { throw "Missing publish script template: $src" }
+        Copy-Item -LiteralPath $src -Destination (Join-Path $PublishDir $name) -Force
+    }
+    Write-Ok "Wrote publish/start.bat, start.ps1, stop.bat, stop.sh"
 }
+
+
 
 # ---------------------------------------------------------------------------
 Write-Host ""
